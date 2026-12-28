@@ -23,6 +23,17 @@ body {
   color: #F6ECDC;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+select {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 button,
@@ -187,6 +198,10 @@ body:not([data-stage="opening"]) .stage-opening {
   inset: 0;
   width: 100%;
   height: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .book-webgl {
@@ -194,6 +209,15 @@ body:not([data-stage="opening"]) .stage-opening {
   width: 100%;
   height: 100%;
   touch-action: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.book-webgl:focus {
+  outline: none;
 }
 
 .camera-vignette {

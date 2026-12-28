@@ -7251,6 +7251,9 @@
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
     }, false);
+    canvas.addEventListener('selectstart', (e) => e.preventDefault());
+    canvas.addEventListener('dragstart', (e) => e.preventDefault());
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('click', onCanvasClick);
     canvas.addEventListener('pointermove', onCanvasHover);
     window.addEventListener('wheel', onCanvasWheel, { passive: false });
