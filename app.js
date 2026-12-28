@@ -2224,6 +2224,64 @@
   _fxBrushCanvas.height = 439 * FILM_BUF_SCALE;
   const _fxBrushCtx = _fxBrushCanvas.getContext('2d');
 
+  const _grayFilmCache = new WeakMap();
+
+  function getGrayscaleFilmPair(img) {
+    if (!img || !img.width || !img.height) return null;
+    if (_grayFilmCache.has(img)) return _grayFilmCache.get(img);
+
+    const maxW = 960;
+    const scale = Math.min(1, maxW / img.width);
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+
+    const crisp = document.createElement('canvas');
+    crisp.width = w;
+    crisp.height = h;
+    const cctx = crisp.getContext('2d');
+    cctx.drawImage(img, 0, 0, w, h);
+
+    try {
+      const imgData = cctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const boosted = Math.max(0, Math.min(255, (lum - 128) * 1.16 + 123));
+        d[i] = boosted;
+        d[i + 1] = boosted;
+        d[i + 2] = boosted;
+      }
+      cctx.putImageData(imgData, 0, 0);
+    } catch {
+      cctx.globalCompositeOperation = 'saturation';
+      cctx.fillStyle = '#808080';
+      cctx.fillRect(0, 0, w, h);
+      cctx.globalCompositeOperation = 'source-over';
+    }
+
+    const bw = Math.max(16, Math.round(w * 0.22));
+    const bh = Math.max(16, Math.round(h * 0.22));
+    const tiny = document.createElement('canvas');
+    tiny.width = bw;
+    tiny.height = bh;
+    const tctx = tiny.getContext('2d');
+    tctx.imageSmoothingEnabled = true;
+    tctx.imageSmoothingQuality = 'high';
+    tctx.drawImage(crisp, 0, 0, bw, bh);
+
+    const soft = document.createElement('canvas');
+    soft.width = Math.max(32, Math.round(w * 0.5));
+    soft.height = Math.max(32, Math.round(h * 0.5));
+    const sctx2 = soft.getContext('2d');
+    sctx2.imageSmoothingEnabled = true;
+    sctx2.imageSmoothingQuality = 'high';
+    sctx2.drawImage(tiny, 0, 0, soft.width, soft.height);
+
+    const pair = { crisp, soft };
+    _grayFilmCache.set(img, pair);
+    return pair;
+  }
+
   function drawEndAnimeFilmFrame(ctx, film, elapsedMs) {
     if (!ctx || !film) return;
     const { fx, fy, fw, fh, imgs } = film;
@@ -2731,7 +2789,6 @@
       ];
 
       ctx.save();
-      ctx.filter = 'grayscale(100%) contrast(1.16) brightness(0.96)';
 
       if (beatIdx % 6 === 5) {
         const gridImgs = [
@@ -2740,12 +2797,9 @@
           animeSeq[(beatIdx + 2) % animeSeq.length],
           animeSeq[(beatIdx + 3) % animeSeq.length]
         ];
-        const drawGrayGrid = (scaleMul, alphaVal, blurPx) => {
+        const drawGrayGrid = (scaleMul, alphaVal, useSoft) => {
           ctx.save();
           ctx.globalAlpha = alphaVal;
-          ctx.filter = blurPx > 0
-            ? `grayscale(100%) contrast(1.14) blur(${blurPx}px)`
-            : 'grayscale(100%) contrast(1.16) brightness(0.96)';
           ctx.translate(vx + vw / 2, vy + vh / 2);
           ctx.scale(scaleMul, scaleMul);
           ctx.fillStyle = '#D6D6D8';
@@ -2760,46 +2814,48 @@
             const gy = -vh / 2 + padY + Math.floor(gi / 2) * (cellH + gap);
             ctx.fillStyle = '#F2F2F4';
             ctx.fillRect(gx - 4, gy - 4, cellW + 8, cellH + 8);
-            if (gImg && gImg.width) drawCoverPhotoInRect(ctx, gImg, gx, gy, cellW, cellH);
+            const grayPair = getGrayscaleFilmPair(gImg);
+            const srcFrame = (grayPair && (useSoft ? grayPair.soft : grayPair.crisp)) || gImg;
+            if (srcFrame && srcFrame.width) drawCoverPhotoInRect(ctx, srcFrame, gx, gy, cellW, cellH);
           });
           ctx.restore();
         };
-        drawGrayGrid(1.0, 1.0, 0);
-        // Radial zoom-blur streaks around center
+        drawGrayGrid(1.0, 1.0, false);
+        // Radial zoom-blur streaks around center (cross-browser without ctx.filter)
         [
-          { s: 1.038, a: 0.24, b: 1.5 },
-          { s: 1.078, a: 0.16, b: 2.2 },
-          { s: 1.12, a: 0.09, b: 3.0 }
-        ].forEach((rb) => drawGrayGrid(rb.s, rb.a, rb.b));
+          { s: 1.038, a: 0.24 },
+          { s: 1.078, a: 0.16 },
+          { s: 1.12, a: 0.09 }
+        ].forEach((rb) => drawGrayGrid(rb.s, rb.a, true));
       } else {
         const curAnime = animeSeq[beatIdx % animeSeq.length];
+        const grayPair = getGrayscaleFilmPair(curAnime);
         const zoomKick = 1.04 + beatPhase * 0.08;
         const tilt = ((beatIdx % 3) - 1) * 0.015;
-        if (curAnime && curAnime.width) {
-          // Base crisp grayscale frame
+        if (grayPair && grayPair.crisp.width) {
+          // Base crisp pixel-grayscale frame (works identically on iOS Safari & mobile WebKit)
           ctx.save();
           ctx.translate(vx + vw / 2, vy + vh / 2);
           ctx.rotate(tilt);
           ctx.scale(zoomKick, zoomKick);
-          drawCoverPhotoInRect(ctx, curAnime, -vw / 2, -vh / 2, vw, vh);
+          drawCoverPhotoInRect(ctx, grayPair.crisp, -vw / 2, -vh / 2, vw, vh);
           ctx.restore();
 
           // Radial zoom-blur echo rings radiating outward from the center
           const radialPasses = [
-            { mul: 1.035, alpha: 0.26, blur: 1.4 },
-            { mul: 1.072, alpha: 0.20, blur: 2.0 },
-            { mul: 1.112, alpha: 0.14, blur: 2.6 },
-            { mul: 1.155, alpha: 0.09, blur: 3.2 },
-            { mul: 1.202, alpha: 0.05, blur: 3.8 }
+            { mul: 1.035, alpha: 0.26 },
+            { mul: 1.072, alpha: 0.20 },
+            { mul: 1.112, alpha: 0.14 },
+            { mul: 1.155, alpha: 0.09 },
+            { mul: 1.202, alpha: 0.05 }
           ];
           radialPasses.forEach((rp) => {
             ctx.save();
             ctx.globalAlpha = rp.alpha;
-            ctx.filter = `grayscale(100%) contrast(1.12) blur(${rp.blur}px)`;
             ctx.translate(vx + vw / 2, vy + vh / 2);
             ctx.rotate(tilt);
             ctx.scale(zoomKick * rp.mul, zoomKick * rp.mul);
-            drawCoverPhotoInRect(ctx, curAnime, -vw / 2, -vh / 2, vw, vh);
+            drawCoverPhotoInRect(ctx, grayPair.soft, -vw / 2, -vh / 2, vw, vh);
             ctx.restore();
           });
         }
@@ -4842,18 +4898,18 @@
     compassGrp.rotation.y = 0.48;
     scene.add(compassGrp);
 
-    // Golden linked chain sweeping along the far-left rim between compass & pinned map
+    // Golden linked chain draped cleanly around bottom-left compass, completely clear of gramophone & vinyl rack
     const chainPts = [
-      new THREE.Vector3(-3.86, 0.022, 1.02),
-      new THREE.Vector3(-4.08, 0.016, 0.35),
-      new THREE.Vector3(-4.14, 0.016, -0.35),
-      new THREE.Vector3(-4.12, 0.016, -1.05),
-      new THREE.Vector3(-4.06, 0.016, -1.68),
-      new THREE.Vector3(-3.98, 0.018, -2.08),
-      new THREE.Vector3(-3.92, 0.024, -2.32)
+      new THREE.Vector3(-3.95, 0.022, 1.04),
+      new THREE.Vector3(-4.26, 0.016, 1.08),
+      new THREE.Vector3(-4.48, 0.016, 1.38),
+      new THREE.Vector3(-4.44, 0.016, 1.76),
+      new THREE.Vector3(-4.18, 0.016, 2.04),
+      new THREE.Vector3(-3.82, 0.018, 2.12),
+      new THREE.Vector3(-3.52, 0.020, 2.06)
     ];
     const chainCurve = new THREE.CatmullRomCurve3(chainPts);
-    const linkCount = 46;
+    const linkCount = 28;
     const linkGeo = new THREE.TorusGeometry(0.036, 0.011, 8, 14);
     for (let i = 0; i <= linkCount; i += 1) {
       const t = i / linkCount;
