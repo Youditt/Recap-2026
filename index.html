@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080403">
+  <meta name="description" content="2026 — Arsip Kenangan Kita: Buku kenangan 3D interaktif dengan gramofon piringan hitam dan film mini.">
+  <title>2026 — Arsip Kenangan Kita</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23160A08'/%3E%3Cpath d='M32 50S12 37.6 12 23.5C12 16.6 17.4 11 24 11c3.8 0 7.4 2 8 4.8C32.6 13 36.2 11 40 11c6.6 0 12 5.6 12 12.5C52 37.6 32 50 32 50z' fill='%23F2CC82'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/three.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body data-stage="desk">
+  <!-- STAGE 1: OPENING WEB (hidden for now per user request) -->
+  <section id="stage-opening" class="stage-opening" aria-label="Pembukaan arsip 2026" hidden>
+    <div class="opening-backdrop" aria-hidden="true"></div>
+    <div class="opening-vignette" aria-hidden="true"></div>
+    <canvas id="opening-particles" class="opening-particles" aria-hidden="true"></canvas>
+
+    <div class="opening-content">
+      <p class="opening-kicker">ARSIP TAHUNAN &bull; EDISI 2026</p>
+      <h1 class="opening-title">
+        Kisah Kita di Tahun
+        <span>2026</span>
+      </h1>
+      <p class="opening-names" id="opening-names">ME &amp; YOU</p>
+
+      <button type="button" id="unlock-btn" class="unlock-btn">
+        <span class="unlock-pulse" aria-hidden="true"></span>
+        <span class="unlock-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="7.5" cy="15.5" r="4.5"></circle>
+            <path d="M11 12l9-9M17 6l2 2M14.5 8.5l2 2"></path>
+          </svg>
+          <span>Buka Kunci Kenangan</span>
+        </span>
+      </button>
+      <p class="opening-hint">Klik kunci untuk memasuki ruang arsip</p>
+    </div>
+  </section>
+
+  <!-- STAGE 2..5: REALISTIC 3D THREE.JS LIBRARY STAGE -->
+  <main id="stage-3d" class="stage-3d" aria-label="Ruang perpustakaan buku kenangan 3D">
+    <canvas id="book-webgl" class="book-webgl"></canvas>
+    <div class="camera-vignette" aria-hidden="true"></div>
+
+    <div class="stage-prompt" id="stage-prompt">
+      <p id="prompt-text"></p>
+    </div>
+
+    <!-- Bottom HUD hidden per user preference (owner shortcuts: Shift+E editor, Shift+D daftar isi, Shift+M lagu) -->
+    <nav class="book-hud" id="book-hud" aria-label="Kontrol halaman buku" hidden>
+      <div class="hud-row">
+        <button type="button" id="prev-btn" class="hud-btn" aria-label="Halaman sebelumnya">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6"></path>
+          </svg>
+          <span>Sebelumnya</span>
+        </button>
+        <button type="button" id="toc-btn" class="hud-btn hud-title-btn">
+          <span id="hud-chapter-name">BAB 1 (Kembali ke Awal Tahun)</span>
+          <span id="hud-page-num" class="hud-num">1 / 25</span>
+        </button>
+        <button type="button" id="next-btn" class="hud-btn hud-btn-gold" aria-label="Halaman berikutnya">
+          <span>Berikutnya</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 18l6-6-6-6"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="hud-divider" aria-hidden="true"></div>
+      <div class="hud-row">
+        <button type="button" id="edit-btn" class="hud-btn">Unggah Foto &amp; Edit</button>
+        <button type="button" id="music-btn" class="hud-btn" aria-pressed="false">Putar Lagu</button>
+        <button type="button" id="close-book-btn" class="hud-btn">Tutup Buku</button>
+        <button type="button" id="replay-btn" class="hud-btn">Intro</button>
+      </div>
+    </nav>
+  </main>
+
+  <!-- DAFTAR ISI & BACKUP -->
+  <dialog id="toc-dialog" class="book-dialog" aria-labelledby="toc-title">
+    <div class="dialog-head">
+      <h2 id="toc-title">Daftar Isi Buku 2026</h2>
+      <button type="button" class="hud-btn" data-close="toc-dialog">Tutup</button>
+    </div>
+    <div class="toc-grid" id="toc-grid"></div>
+    <div class="dialog-foot">
+      <button type="button" id="export-btn" class="hud-btn">Unduh Backup (.json)</button>
+      <label for="import-input" class="hud-btn">
+        Impor Backup (.json)
+        <input type="file" id="import-input" accept="application/json,.json" hidden>
+      </label>
+      <button type="button" id="reset-btn" class="hud-btn">Reset Awal</button>
+    </div>
+  </dialog>
+
+  <!-- EDITOR BAB & FOTO -->
+  <dialog id="editor-dialog" class="book-dialog" aria-labelledby="editor-title">
+    <div class="dialog-head">
+      <h2 id="editor-title">Sunting Halaman &amp; Unggah Foto</h2>
+      <button type="button" class="hud-btn" data-close="editor-dialog">Tutup</button>
+    </div>
+    <form id="editor-form" class="editor-form" novalidate>
+      <fieldset class="ed-group">
+        <legend>Identitas Pasangan (Sampul Depan)</legend>
+        <div class="ed-grid">
+          <div class="ed-field"><label for="ed-a">Nama 1</label><input type="text" id="ed-a"></div>
+          <div class="ed-field"><label for="ed-b">Nama 2</label><input type="text" id="ed-b"></div>
+        </div>
+        <div class="ed-grid">
+          <div class="ed-field"><label for="ed-since">Subjudul Sampul</label><input type="text" id="ed-since"></div>
+          <div class="ed-field">
+            <label for="ed-style">Gaya Tata Letak Halaman Foto</label>
+            <select id="ed-style">
+              <option value="zine">Gaya Majalah + Panah Catatan</option>
+              <option value="scrapbook">Gaya Scrapbook + Kantong Denim</option>
+              <option value="polaroid">Gaya Kolase Polaroid + Prangko</option>
+              <option value="gallery">Gaya Bingkai Klasik + Surat</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="ed-group">
+        <legend id="ed-chapter-legend">Konten Bab</legend>
+        <div class="ed-field"><label for="ed-heading">Judul Bab</label><input type="text" id="ed-heading"></div>
+        <div class="ed-field"><label for="ed-sub">Keterangan Singkat</label><textarea id="ed-sub" rows="2"></textarea></div>
+        <div class="ed-grid">
+          <div class="ed-field"><label for="ed-n1">Catatan Foto 1 (Kiri)</label><input type="text" id="ed-n1"></div>
+          <div class="ed-field"><label for="ed-n2">Catatan Foto 2 (Kiri)</label><input type="text" id="ed-n2"></div>
+        </div>
+        <div class="ed-grid">
+          <div class="ed-field"><label for="ed-n3">Catatan Foto 3 (Kanan)</label><input type="text" id="ed-n3"></div>
+          <div class="ed-field"><label for="ed-n4">Catatan Foto 4 (Kanan)</label><input type="text" id="ed-n4"></div>
+        </div>
+      </fieldset>
+
+      <fieldset class="ed-group">
+        <legend>Unggah Foto Asli di Halaman Ini</legend>
+        <div class="ed-grid">
+          <div class="ed-field"><label for="ed-p1">Foto 1 (Utama Kiri)</label><input type="file" id="ed-p1" accept="image/png,image/jpeg,image/webp"></div>
+          <div class="ed-field"><label for="ed-p2">Foto 2 (Utama Kanan / Strip)</label><input type="file" id="ed-p2" accept="image/png,image/jpeg,image/webp"></div>
+        </div>
+        <div class="ed-grid">
+          <div class="ed-field"><label for="ed-p3">Foto 3 (Kecil 1)</label><input type="file" id="ed-p3" accept="image/png,image/jpeg,image/webp"></div>
+          <div class="ed-field"><label for="ed-p4">Foto 4 (Kecil 2)</label><input type="file" id="ed-p4" accept="image/png,image/jpeg,image/webp"></div>
+        </div>
+      </fieldset>
+
+      <div class="dialog-foot">
+        <button type="button" class="hud-btn" data-close="editor-dialog">Batal</button>
+        <button type="submit" class="hud-btn hud-btn-gold">Simpan &amp; Terapkan ke Buku</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- POLAROID FILM ZOOM OVER OPEN BOOK (HALAMAN END OF THE YEAR) -->
+  <div id="end-film-zoom" class="end-film-zoom" hidden role="dialog" aria-modal="true" aria-label="Film Mini">
+    <div class="end-film-polaroid" id="end-film-polaroid">
+      <span class="end-film-tape end-film-tape-left" aria-hidden="true"></span>
+      <span class="end-film-tape end-film-tape-right" aria-hidden="true"></span>
+      <canvas id="end-film-zoom-canvas" width="1560" height="878"></canvas>
+      <p class="end-film-caption">Film Mini</p>
+    </div>
+  </div>
+</body>
+</html>
